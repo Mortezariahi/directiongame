@@ -1,0 +1,12 @@
+{
+  "name": "directiongame",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A bilingual, ad-free browser puzzle game for children.",
+  "scripts": {
+    "test": "node tests/validate.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

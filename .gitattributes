@@ -1,0 +1,17 @@
+# متن‌ها همه‌جا UTF-8 و با پایان‌خط LF ذخیره شوند
+* text=auto eol=lf
+
+*.js    text
+*.css   text
+*.html  text
+*.json  text
+*.md    text
+*.svg   text
+*.webmanifest text
+
+# باینری‌ها دست نخورند
+*.woff2 binary
+*.mp3   binary
+*.wav   binary
+*.png   binary
+*.onnx  binary

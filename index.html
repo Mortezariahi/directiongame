@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Princess's Journey to the Castle — DirectionGame</title>
+<meta name="description" content="A free, ad-free thinking game for children. Help the princess collect every flower, cross the water and reach the castle. Plays in any browser.">
+<meta name="author" content="Morteza Riahi">
+<meta name="application-name" content="DirectionGame">
+<link rel="canonical" href="https://directiongame.com/">
+<link rel="alternate" hreflang="en" href="https://directiongame.com/">
+<link rel="alternate" hreflang="fa" href="https://directiongame.com/?lang=fa">
+<link rel="alternate" hreflang="x-default" href="https://directiongame.com/">
+<meta name="robots" content="index, follow, max-image-preview:large">
+
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#dff1ff">
+<meta name="color-scheme" content="light">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DirectionGame">
+<meta property="og:title" content="The Princess's Journey to the Castle — DirectionGame">
+<meta property="og:description" content="A free thinking game for children — no ads, no data collection. Collect every flower and reach the castle.">
+<meta property="og:url" content="https://directiongame.com/">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://directiongame.com/social-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The Princess's Journey to the Castle game board">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Princess's Journey to the Castle — DirectionGame">
+<meta name="twitter:description" content="A free thinking game for children — no ads, no accounts and no in-app purchases.">
+<meta name="twitter:image" content="https://directiongame.com/social-card.png">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "VideoGame",
+  "name": "The Princess's Journey to the Castle",
+  "alternateName": "DirectionGame",
+  "url": "https://directiongame.com/",
+  "description": "A free, ad-free thinking game for children. Help the princess collect every flower, cross the water and reach the castle.",
+  "inLanguage": ["en", "fa"],
+  "genre": ["Puzzle", "Educational"],
+  "gamePlatform": "Web browser",
+  "applicationCategory": "GameApplication",
+  "operatingSystem": "Any",
+  "isFamilyFriendly": true,
+  "isAccessibleForFree": true,
+  "typicalAgeRange": "4-9",
+  "audience": { "@type": "PeopleAudience", "suggestedMinAge": 4, "suggestedMaxAge": 9 },
+  "author": { "@type": "Person", "name": "Morteza Riahi", "url": "https://mrva.com" },
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+
+<link rel="preload" href="fonts/Vazirmatn-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/Vazirmatn-ExtraBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="sky">
+  <div class="sun"></div>
+  <div class="sky-puff sky-puff-1"></div>
+  <div class="sky-puff sky-puff-2"></div>
+  <div class="sky-puff sky-puff-3"></div>
+</div>
+
+<main class="game">
+
+  <header class="topbar">
+    <h1><span class="title-ic" id="title-icon" aria-hidden="true"></span><span class="title-full" data-i18n="title">The Princess's Journey to the Castle</span><span class="title-short" data-i18n="titleShort" hidden>Princess Journey</span></h1>
+    <div class="topbar-actions">
+      <button id="btn-lang" class="chip chip-lang"></button>
+      <button id="btn-hint" class="chip" data-i18n-title="hintBtn"></button>
+      <button id="btn-sound" class="chip" data-i18n-title="sound"></button>
+      <button id="btn-help" class="chip" data-i18n-title="help">؟</button>
+    </div>
+  </header>
+
+  <nav class="levelbar" id="levelbar" aria-label="Levels"></nav>
+
+  <section class="statusbar" aria-label="Game status">
+    <div class="stat">
+      <span class="stat-label" data-i18n="statLevel">Level</span>
+      <strong id="stat-level">1</strong>
+    </div>
+    <div class="stat">
+      <span class="stat-label" data-i18n="statFlowers">Flowers</span>
+      <strong id="stat-flowers">0 / 0</strong>
+    </div>
+    <div class="stat">
+      <span class="stat-label" data-i18n="statKey">Key</span>
+      <strong id="stat-keys">0</strong>
+    </div>
+    <div class="stat">
+      <span class="stat-label" data-i18n="statMoves">Moves</span>
+      <strong id="stat-moves">0</strong>
+    </div>
+    <div class="stat stat-par">
+      <span class="stat-label" data-i18n="statPar">Shortest</span>
+      <strong id="stat-par">0</strong>
+    </div>
+  </section>
+
+  <p class="hint" id="level-hint"><span class="hint-ic" id="hint-icon" aria-hidden="true"></span><span id="hint"></span></p>
+
+  <div class="board-wrap">
+    <div class="board" id="board" tabindex="0" role="application" aria-label="Game board" aria-describedby="level-hint"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <section class="controls">
+    <button id="btn-ferry" class="ferry-btn" hidden>
+      <span class="ferry-icon" aria-hidden="true"></span>
+      <span data-i18n="ferry">Ride the dolphin</span>
+    </button>
+
+    <div class="pad">
+      <button class="pad-btn up"    data-dir="up"    aria-label="up">▲</button>
+      <button class="pad-btn right" data-dir="right" aria-label="right">▶</button>
+      <button class="pad-btn down"  data-dir="down"  aria-label="down">▼</button>
+      <button class="pad-btn left"  data-dir="left"  aria-label="left">◀</button>
+      <div class="pad-hole"></div>
+    </div>
+
+    <div class="side-btns">
+      <button id="btn-undo" class="chip wide" data-i18n="undo">Step back</button>
+      <button id="btn-reset" class="chip wide" data-i18n="reset">Start over</button>
+    </div>
+  </section>
+
+  <p class="tip" data-i18n="tip"></p>
+
+  <footer class="legal-bar">
+    <button class="linky" data-legal="terms" data-i18n="terms"></button>
+    <span class="dot" aria-hidden="true">·</span>
+    <button class="linky" data-legal="privacy" data-i18n="privacy"></button>
+    <p class="copyright" data-i18n="copyright"></p>
+    <p class="credit-line">
+      <span data-i18n="credit"></span>
+      <a id="credit-link" href="https://mrva.com" target="_blank" rel="noopener noreferrer"></a>
+    </p>
+  </footer>
+</main>
+
+<!-- پیام برد مرحله -->
+<div class="overlay" id="overlay-win" role="dialog" aria-modal="true" aria-labelledby="win-title" hidden>
+  <div class="card">
+    <div class="card-art" id="win-art"></div>
+    <h2 id="win-title">Well done!</h2>
+    <div class="stars" id="win-stars"></div>
+    <p id="win-text"></p>
+    <div class="card-btns">
+      <button id="btn-again" class="chip wide" data-i18n="again">Retry</button>
+      <button id="btn-next" class="chip wide primary">Next level</button>
+    </div>
+  </div>
+</div>
+
+<!-- پیام بسته شدن راه -->
+<div class="overlay" id="overlay-stuck" role="dialog" aria-modal="true" aria-labelledby="stuck-title" hidden>
+  <div class="card">
+    <div class="card-art" id="stuck-art"></div>
+    <h2 id="stuck-title" data-i18n="stuckTitle">The path is blocked!</h2>
+    <p data-i18n="stuckText"></p>
+    <div class="card-btns">
+      <button id="btn-stuck-undo" class="chip wide" data-i18n="undo"></button>
+      <button id="btn-stuck-reset" class="chip wide primary" data-i18n="reset"></button>
+    </div>
+  </div>
+</div>
+
+<!-- راهنما -->
+<div class="overlay" id="overlay-help" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+  <div class="card card-help">
+    <h2 id="help-title" data-i18n="helpTitle">How to play</h2>
+    <p class="help-lead" data-i18n="helpLead"></p>
+    <ul class="legend" id="legend"></ul>
+    <div class="card-btns">
+      <button id="btn-help-close" class="chip wide primary" data-i18n="helpStart"></button>
+    </div>
+  </div>
+</div>
+
+<!-- شرایط استفاده / حریم خصوصی -->
+<div class="overlay" id="overlay-legal" role="dialog" aria-modal="true" aria-labelledby="legal-title" hidden>
+  <div class="card card-legal">
+    <h2 id="legal-title"></h2>
+    <p class="legal-updated" id="legal-updated"></p>
+    <div class="legal-body" id="legal-body"></div>
+    <div class="card-btns">
+      <button id="btn-delete-data" class="chip wide" data-i18n="deleteData" hidden></button>
+      <button id="btn-legal-close" class="chip wide primary" data-i18n="close"></button>
+    </div>
+  </div>
+</div>
+
+<noscript>
+  <section class="noscript-note">
+    <h2>JavaScript is required</h2>
+    <p>DirectionGame is a free, ad-free browser puzzle for children. Enable JavaScript to play.</p>
+    <p lang="fa" dir="rtl">برای اجرای بازی فکری رایگان DirectionGame، جاوااسکریپت مرورگر را فعال کنید.</p>
+  </section>
+</noscript>
+
+<script src="i18n.js"></script>
+<script src="levels.js"></script>
+<script src="solver.js"></script>
+<script src="icons.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

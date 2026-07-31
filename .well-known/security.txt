@@ -1,0 +1,4 @@
+Contact: mailto:info@directiongame.com
+Expires: 2027-07-31T23:59:59Z
+Preferred-Languages: en, fa
+Canonical: https://directiongame.com/.well-known/security.txt
