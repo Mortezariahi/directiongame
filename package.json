@@ -4,7 +4,7 @@
   "private": true,
   "description": "A bilingual, ad-free browser puzzle game for children.",
   "scripts": {
-    "test": "node tests/validate.js"
+    "test": "node tests/validate.js && node tests/gameplay.js"
   },
   "engines": {
     "node": ">=20"

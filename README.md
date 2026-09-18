@@ -31,8 +31,9 @@ Privacy Policy explains this clearly.
 
 **Every puzzle is fair.** A breadth-first solver computes the true shortest path for each
 level, so the star rating is honest — three stars means she genuinely found the optimal
-route. The same solver detects when a level has become unsolvable (a boat drifted away at
-the wrong moment) and offers to step back instead of letting her wander a dead board.
+route. Before a crossing uses up a boat or a gate uses a key, the same solver checks that
+the castle can still be reached with all flowers. A move that would remove the final route
+is stopped before it changes the board, with visual guidance to help her choose another way.
 
 ---
 
@@ -49,7 +50,10 @@ Rules a child picks up by playing:
 
 - **Flowers** must all be collected before the castle opens
 - **Trees** and the garden fence cannot be crossed
-- **Rowboats** carry her over water, but each boat drifts away after one crossing
+- **Rowboats** wait while she is aboard, with no time limit. Returning to the tile she
+  boarded from leaves the boat available; stepping off onto a different tile completes
+  the crossing. Only then does the boat drift away, after a clear, gently paced landing
+  and departure animation
 - **Piers** let a dolphin ferry her across the sea
 - **Gates** need a key, picked up earlier in the level
 

@@ -21,6 +21,9 @@
     statusbar: document.querySelector('.statusbar'),
     toast: document.getElementById('toast'),
     hint: document.getElementById('hint'),
+    boatStatus: document.getElementById('boat-status'),
+    boatStatusTitle: document.getElementById('boat-status-title'),
+    boatStatusText: document.getElementById('boat-status-text'),
     statLevel: document.getElementById('stat-level'),
     statFlowers: document.getElementById('stat-flowers'),
     statKeys: document.getElementById('stat-keys'),
@@ -67,6 +70,12 @@
   var actor = null;
   var busy = false;
   var finished = false;
+  var sceneTimers = [];
+  var boatWarning = false;
+  var boatDeparting = false;
+  var moveVersion = 0;
+  var pendingWin = null;
+  var TIMING = { step: 240, boat: 360, drift: 900, ferry: 1000, pickup: 420 };
   var progress = loadProgress();
 
   // ---------- زبان ----------
@@ -92,6 +101,53 @@
   var DEFAULT_LANG = 'en';
 
   // ---------- کمکی‌ها ----------
+  function later(fn, delay) {
+    var timer = setTimeout(function () {
+      var index = sceneTimers.indexOf(timer);
+      if (index >= 0) sceneTimers.splice(index, 1);
+      fn();
+    }, delay);
+    sceneTimers.push(timer);
+    return timer;
+  }
+
+  function motionTime(duration) {
+    return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : duration;
+  }
+
+  function clearNotice() {
+    clearTimeout(noticeToast._t);
+    el.toast.classList.remove('show');
+    el.toast.textContent = '';
+  }
+
+  function cancelScene() {
+    sceneTimers.forEach(clearTimeout);
+    sceneTimers = [];
+    moveVersion++;
+    clearHint();
+    clearNotice();
+    busy = false;
+    tracking = false;
+    boatWarning = false;
+    boatDeparting = false;
+    pendingWin = null;
+    Array.prototype.forEach.call(document.querySelectorAll('.confetti'), function (box) { box.remove(); });
+    el.board.classList.remove('shake');
+    el.board.setAttribute('aria-busy', 'false');
+  }
+
+  function hasOverlay() {
+    return !el.ovHelp.hidden || !el.ovWin.hidden || !el.ovStuck.hidden || !el.ovLegal.hidden;
+  }
+
+  function resumeWin() {
+    if (!pendingWin || hasOverlay()) return;
+    var show = pendingWin;
+    pendingWin = null;
+    show();
+  }
+
   function loadProgress() {
     try {
       var raw = JSON.parse(localStorage.getItem(STORE_KEY));
@@ -188,6 +244,7 @@
 
   // ---------- ساخت مرحله ----------
   function loadLevel(i) {
+    cancelScene();
     levelIndex = i;
     P = R.parse(LEVELS[i]);
     par = R.solve(P);
@@ -198,6 +255,8 @@
 
     var meta = L().levels[i];
     el.hint.textContent = meta.name + ' — ' + meta.hint;
+    el.board.setAttribute('aria-label', t('gameBoard') + ' — ' + meta.name);
+    el.board.setAttribute('aria-describedby', 'level-hint' + (P.boats.length ? ' boat-status' : ''));
     buildBoard();
     renderLevelBar();
     update();
@@ -209,11 +268,11 @@
   // بزرگ‌ترین اندازه‌ی خانه که هم در پنل و هم در ارتفاع صفحه جا شود
   function tileSize() {
     var wrapW = el.board.parentElement.clientWidth || 360;
-    var byWidth = Math.floor((wrapW - 24) / P.cols);
+    var byWidth = Math.floor((wrapW - 28) / P.cols);
     var byHeight = Math.floor((window.innerHeight * 0.5) / P.rows);
     var maxTile = window.innerWidth >= 720 ? 82
       : window.innerWidth >= 520 ? 62 : 46;
-    return Math.max(28, Math.min(maxTile, byWidth, byHeight));
+    return Math.max(18, Math.min(maxTile, byWidth, byHeight));
   }
 
   var gridEl = null;
@@ -221,6 +280,10 @@
   function buildBoard() {
     el.board.innerHTML = '';
     el.board.style.setProperty('--tile', tileSize() + 'px');
+    el.board.style.setProperty('--step-duration', TIMING.step + 'ms');
+    el.board.style.setProperty('--boat-duration', TIMING.boat + 'ms');
+    el.board.style.setProperty('--drift-duration', TIMING.drift + 'ms');
+    el.board.style.setProperty('--ferry-duration', TIMING.ferry + 'ms');
 
     gridEl = document.createElement('div');
     gridEl.className = 'grid';
@@ -303,7 +366,7 @@
     return i >= 0 && !!(state.opened & (1 << i));
   }
 
-  function paintTile(r, c, animate) {
+  function paintTile(r, c, animate, departureDelay) {
     var cell = tiles[r][c];
     var wantKey = iconKeyFor(r, c);
     var wantBase = baseFor(r, c);
@@ -321,33 +384,45 @@
       cell.classKey = wantKey;
     }
 
-    if (cell.key === wantKey) return;
+    if (animate && cell.key === wantKey) return;
+
+    clearTimeout(cell.timer);
+    cell.art.classList.remove('drift', 'taken', 'pop');
 
     var leaving = cell.key;
     cell.key = wantKey;
 
     if (animate && leaving && !wantKey) {
-      // چیزی از خانه ناپدید می‌شود (گل جمع شد یا برگ غرق شد)
-      cell.art.classList.add(leaving === 'boat' ? 'drift' : 'taken');
       var art = cell.art;
-      setTimeout(function () {
-        art.classList.remove('sink', 'taken');
-        art.innerHTML = '';
-      }, 420);
+      if (leaving === 'boat') {
+        // قایق تا رسیدن پرنسس به ساحل منتظر می‌ماند.
+        cell.timer = later(function () {
+          art.classList.add('drift');
+          cell.timer = later(function () {
+            art.classList.remove('drift');
+            art.innerHTML = '';
+          }, motionTime(TIMING.drift));
+        }, departureDelay || 0);
+      } else {
+        art.classList.add('taken');
+        cell.timer = later(function () {
+          art.classList.remove('taken');
+          art.innerHTML = '';
+        }, motionTime(TIMING.pickup));
+      }
       return;
     }
 
-    cell.art.classList.remove('sink', 'taken');
     cell.art.innerHTML = wantKey ? ICONS[wantKey] : '';
     if (animate && wantKey) {
       cell.art.classList.add('pop');
-      setTimeout(function () { cell.art.classList.remove('pop'); }, 320);
+      cell.timer = later(function () { cell.art.classList.remove('pop'); }, motionTime(320));
     }
   }
 
-  function repaintAll(animate) {
+  function repaintAll(animate, departureDelay) {
     for (var r = 0; r < P.rows; r++) {
-      for (var c = 0; c < P.cols; c++) paintTile(r, c, animate);
+      for (var c = 0; c < P.cols; c++) paintTile(r, c, animate, departureDelay);
     }
   }
 
@@ -379,21 +454,47 @@
     el.ferry.hidden = !canFerry;
     if (canFerry && !el.ferryIcon.innerHTML) el.ferryIcon.innerHTML = ICONS.dolphin;
 
-    el.undo.disabled = history.length === 0;
+    el.undo.disabled = history.length === 0 || finished;
+    el.board.setAttribute('aria-busy', String(busy));
+    el.ferry.disabled = busy || finished;
+    el.hintBtn.disabled = busy || finished;
+    Array.prototype.forEach.call(document.querySelectorAll('.pad-btn'), function (button) {
+      button.setAttribute('aria-disabled', String(busy || finished));
+    });
+    paintBoatStatus();
+  }
+
+  function paintBoatStatus() {
+    el.boatStatus.hidden = !P.boats.length;
+    if (!P.boats.length) return;
+    var mode = boatWarning ? 'Warning' : boatDeparting ? (busy ? 'Crossing' : 'Departing')
+      : P.grid[state.r][state.c] === T.BOAT ? 'Aboard' : 'Rule';
+    el.boatStatus.classList.toggle('is-warning', boatWarning);
+    var title = t('boat' + mode + 'Title');
+    var text = t('boat' + mode + 'Text');
+    if (el.boatStatusTitle.textContent !== title) el.boatStatusTitle.textContent = title;
+    if (el.boatStatusText.textContent !== text) el.boatStatusText.textContent = text;
+    tiles.forEach(function (row, r) {
+      row.forEach(function (cell, c) {
+        cell.root.classList.toggle('boat-aboard', P.grid[r][c] === T.BOAT && r === state.r && c === state.c);
+      });
+    });
   }
 
   // ---------- حرکت ----------
   var DIRS = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
 
   function move(dir) {
-    clearHint();
-    if (busy || finished) return;
+    if (busy || finished || hasOverlay()) return;
     var d = DIRS[dir];
     if (!d) return;
+    clearHint();
 
     var nr = state.r + d[0], nc = state.c + d[1];
     var why = R.blockReason(P, state, nr, nc);
     if (why) {
+      boatWarning = false;
+      paintBoatStatus();
       toast(L().ui.blocked[why] || L().ui.blocked.tree, 'block-' + why);
       SFX.bump();
       el.board.classList.remove('shake');
@@ -404,16 +505,29 @@
 
     var prev = state;
     var next = R.step(P, state, d[0], d[1]);
+    if (!next) return;
+    // پیش از مصرف یک مسیر، مطمئن شو هنوز راهی تا پایان بازی باقی می‌ماند.
+    if ((next.gone !== prev.gone || next.opened !== prev.opened) && R.solve(P, next) === null) {
+      clearNotice();
+      boatWarning = next.gone !== prev.gone;
+      paintBoatStatus();
+      if (!boatWarning) noticeToast(t('routeWarning'), 4000);
+      showHint(true);
+      return;
+    }
+    clearNotice();
+    boatWarning = false;
     history.push(prev);
     state = next;
 
     var landed = P.grid[nr][nc];
-    if (landed === T.FLOWER) SFX.pick();
-    else if (landed === T.KEY) SFX.key();
+    var pickedNew = next.picked !== prev.picked;
+    if (landed === T.FLOWER && pickedNew) SFX.pick();
+    else if (landed === T.KEY && pickedNew) SFX.key();
     else if (landed === T.GATE && !(prev.opened & (1 << R.indexOfPos(P.gates, nr, nc)))) SFX.gate();
     else SFX.step();
 
-    if (landed === T.KEY) toast(t('toastKey'), 'toast-key');
+    if (landed === T.KEY && pickedNew) toast(t('toastKey'), 'toast-key');
     if (landed === T.GATE && !(prev.opened & (1 << R.indexOfPos(P.gates, nr, nc)))) toast(t('toastGate'), 'toast-gate');
 
     actor.classList.remove('hop');
@@ -424,42 +538,52 @@
   }
 
   function doFerry() {
-    if (busy || finished) return;
+    if (busy || finished || hasOverlay()) return;
     var next = R.ferry(P, state);
     if (!next) return;
     var prev = state;
+    clearHint();
+    clearNotice();
+    boatWarning = false;
     history.push(prev);
     state = next;
 
-    busy = true;
     SFX.swim();
     toast(t('toastDolphin'), 'toast-dolphin');
     actor.classList.add('swim');
     afterMove(prev, true);
-    setTimeout(function () {
-      actor.classList.remove('swim');
-      busy = false;
-      checkStuck();
-    }, 1000);
   }
 
   function afterMove(prev, isSwim) {
+    var version = ++moveVersion;
+    var touchesBoat = P.grid[prev.r][prev.c] === T.BOAT || P.grid[state.r][state.c] === T.BOAT;
+    var duration = motionTime(isSwim ? TIMING.ferry : touchesBoat ? TIMING.boat : TIMING.step);
+    var departs = state.gone !== prev.gone;
+    busy = true;
+    boatDeparting = departs;
+    actor.classList.toggle('boat-step', touchesBoat);
     placeActor(true);
-    repaintAll(true);
+    repaintAll(true, duration);
     update();
-
-    if (R.isWin(P, state)) {
-      win();
-      return;
-    }
-    if (!isSwim) checkStuck();
+    later(function () {
+      actor.classList.remove('hop', 'swim', 'boat-step');
+      busy = false;
+      update();
+      if (R.isWin(P, state)) win();
+      else checkStuck();
+    }, duration);
+    if (departs) later(function () {
+      if (version !== moveVersion) return;
+      boatDeparting = false;
+      paintBoatStatus();
+    }, duration + motionTime(TIMING.drift));
   }
 
   function checkStuck() {
-    if (finished) return;
+    if (finished || hasOverlay()) return;
     if (R.solve(P, state) === null) {
       SFX.stuck();
-      el.stuckArt.innerHTML = '<span class="small">' + ICONS.boat + '</span>';
+      el.stuckArt.innerHTML = '<span class="small">' + ICONS.hint + '</span>';
       el.ovStuck.hidden = false;
       el.btnStuckUndo.focus();
     }
@@ -468,10 +592,9 @@
   // ---------- برد ----------
   function win() {
     finished = true;
+    update();
     actor.classList.add('arrived');
     el.ferry.hidden = true;
-    SFX.win();
-    hearts();
 
     var stars = state.moves <= par ? 3 : (state.moves <= par + 5 ? 2 : 1);
     if (!(progress.stars[levelIndex] >= stars)) {
@@ -481,7 +604,7 @@
     renderLevelBar();
 
     var isLast = levelIndex === LEVELS.length - 1;
-    setTimeout(function () {
+    later(function () {
       el.winArt.innerHTML = ICONS.princess + '<span class="small">' + ICONS.heart + '</span>' + ICONS.castle;
       el.winTitle.textContent = isLast ? t('winTitleLast') : t('winTitle');
       el.winStars.innerHTML = '';
@@ -496,8 +619,14 @@
       if (isLast) txt += t('winLastExtra');
       el.winText.textContent = txt;
       el.btnNext.textContent = isLast ? t('nextLast') : t('next');
-      el.ovWin.hidden = false;
-      el.btnNext.focus();
+      var show = function () {
+        SFX.win();
+        hearts();
+        el.ovWin.hidden = false;
+        el.btnNext.focus();
+      };
+      if (hasOverlay()) pendingWin = show;
+      else show();
     }, 850);
   }
 
@@ -519,14 +648,16 @@
 
   // ---------- برگشت و شروع دوباره ----------
   function undo() {
-    if (!history.length || busy) return;
+    if (!history.length || finished || !el.ovHelp.hidden || !el.ovLegal.hidden) return;
+    cancelScene();
     state = history.pop();
     finished = false;
-    actor.classList.remove('arrived', 'swim');
-    placeActor(true);
+    actor.classList.remove('arrived', 'swim', 'hop', 'boat-step');
+    placeActor(false);
     repaintAll(false);
     update();
     el.ovStuck.hidden = true;
+    el.board.focus({ preventScroll: true });
     SFX.step();
   }
 
@@ -633,14 +764,24 @@
     Array.prototype.forEach.call(document.querySelectorAll('.pad-btn.hint-key'),
       function (n) { n.classList.remove('hint-key'); });
     el.ferry.classList.remove('hint-key');
+    Array.prototype.forEach.call(document.querySelectorAll('.route-next'),
+      function (node) { node.classList.remove('route-next'); });
   }
 
-  function showHint() {
-    if (busy || finished || !P) return;
+  function showHint(keepNext) {
+    if (busy || finished || !P || hasOverlay()) return;
     clearHint();
 
     var steps = R.firstSteps(P, state, 3);
     if (!steps.length) { SFX.bump(); return; }
+
+    if (keepNext === true || boatWarning) {
+      var first = steps[0];
+      tiles[first.r][first.c].root.classList.add('route-next');
+      var firstButton = first.dir === 'ferry' ? el.ferry
+        : document.querySelector('.pad-btn[data-dir="' + first.dir + '"]');
+      if (firstButton) firstButton.classList.add('route-next');
+    }
 
     steps.forEach(function (st, i) {
       hintTimers.push(setTimeout(function () {
@@ -831,6 +972,7 @@
   el.btnLegalClose.addEventListener('click', function () {
     el.ovLegal.hidden = true;
     el.board.focus({ preventScroll: true });
+    resumeWin();
   });
   el.btnDeleteData.addEventListener('click', deleteSavedData);
   el.btnHelpClose.addEventListener('click', function () {
@@ -839,6 +981,7 @@
     saveProgress();
     audio(); // اجازه‌ی پخش صدا با اولین لمس
     el.board.focus({ preventScroll: true });
+    resumeWin();
   });
 
   el.sound.addEventListener('click', function () {
@@ -859,16 +1002,31 @@
     if (e.key === 'Escape' && !el.ovLegal.hidden) {
       el.ovLegal.hidden = true;
       el.board.focus({ preventScroll: true });
+      resumeWin();
       return;
     }
     if (e.key === 'Escape' && !el.ovHelp.hidden) {
       el.ovHelp.hidden = true;
       el.board.focus({ preventScroll: true });
+      resumeWin();
       return;
     }
-    if (!el.ovHelp.hidden || !el.ovWin.hidden || !el.ovLegal.hidden) return;
+    if (e.key === 'Escape' && !el.ovStuck.hidden) {
+      undo();
+      return;
+    }
+    if (hasOverlay()) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var targetTag = e.target && e.target.tagName;
+    if (targetTag === 'INPUT' || targetTag === 'TEXTAREA' || targetTag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
     var dir = KEYS[e.key];
+    if (e.repeat) {
+      if (dir || e.key === ' ') e.preventDefault();
+      return;
+    }
     if (dir) { e.preventDefault(); move(dir); return; }
+    // Enter و Space روی دکمه باید همان دکمه را فعال کنند.
+    if ((e.key === ' ' || e.key === 'Enter') && (targetTag === 'BUTTON' || targetTag === 'A')) return;
     if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); doFerry(); }
     if (e.key === 'u' || e.key === 'z') undo();
     if (e.key === 'r') resetLevel();
@@ -877,16 +1035,20 @@
   // کشیدن انگشت روی صفحه
   var sx = 0, sy = 0, tracking = false;
   el.board.addEventListener('pointerdown', function (e) {
+    if (busy || finished || hasOverlay() || e.isPrimary === false) return;
     tracking = true; sx = e.clientX; sy = e.clientY;
+    if (el.board.setPointerCapture) el.board.setPointerCapture(e.pointerId);
     audio();
   });
   el.board.addEventListener('pointerup', function (e) {
-    if (!tracking) return;
+    if (!tracking || e.isPrimary === false) return;
     tracking = false;
     var dx = e.clientX - sx, dy = e.clientY - sy;
     if (Math.abs(dx) < 22 && Math.abs(dy) < 22) return;
     move(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'));
   });
+  el.board.addEventListener('pointercancel', function () { tracking = false; });
+  el.board.addEventListener('lostpointercapture', function () { tracking = false; });
 
   var resizeTimer;
   window.addEventListener('resize', function () {
@@ -902,6 +1064,7 @@
   // نشانه‌های تزئینی (به جای شکلک سیستم، آیکون خودمان)
   document.getElementById('title-icon').innerHTML = ICONS.flower;
   document.getElementById('hint-icon').innerHTML = ICONS.bulb;
+  document.getElementById('boat-status-icon').innerHTML = ICONS.boat;
 
   buildLangSelect();
   applyLang(urlLang() || progress.lang, false);

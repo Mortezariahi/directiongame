@@ -109,6 +109,11 @@
 
   <p class="hint" id="level-hint"><span class="hint-ic" id="hint-icon" aria-hidden="true"></span><span id="hint"></span></p>
 
+  <aside class="boat-status" id="boat-status" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span class="boat-status-icon" id="boat-status-icon" aria-hidden="true"></span>
+    <div><strong id="boat-status-title"></strong><p id="boat-status-text"></p></div>
+  </aside>
+
   <div class="board-wrap">
     <div class="board" id="board" tabindex="0" role="application" aria-label="Game board" aria-describedby="level-hint"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -169,8 +174,8 @@
     <h2 id="stuck-title" data-i18n="stuckTitle">The path is blocked!</h2>
     <p data-i18n="stuckText"></p>
     <div class="card-btns">
-      <button id="btn-stuck-undo" class="chip wide" data-i18n="undo"></button>
-      <button id="btn-stuck-reset" class="chip wide primary" data-i18n="reset"></button>
+      <button id="btn-stuck-undo" class="chip wide primary" data-i18n="undo"></button>
+      <button id="btn-stuck-reset" class="chip wide" data-i18n="reset"></button>
     </div>
   </div>
 </div>

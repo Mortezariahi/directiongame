@@ -57,7 +57,7 @@
   }
 
   function initialState(P) {
-    return { r: P.start[0], c: P.start[1], picked: 0, gone: 0, opened: 0, moves: 0 };
+    return { r: P.start[0], c: P.start[1], picked: 0, gone: 0, opened: 0, moves: 0, boatEntry: -1 };
   }
 
   function keysHeld(P, s) {
@@ -90,16 +90,24 @@
   }
 
   function step(P, s, dr, dc) {
+    if (!((dr === 0 && (dc === -1 || dc === 1)) ||
+          (dc === 0 && (dr === -1 || dr === 1)))) return null;
     var nr = s.r + dr, nc = s.c + dc;
     if (blockReason(P, s, nr, nc)) return null;
 
-    var ns = { r: nr, c: nc, picked: s.picked, gone: s.gone, opened: s.opened, moves: s.moves + 1 };
+    var ns = { r: nr, c: nc, picked: s.picked, gone: s.gone, opened: s.opened,
+               moves: s.moves + 1, boatEntry: -1 };
 
-    // قایقی که با آن رد شدیم، روی آب دور می‌شود
-    if (P.grid[s.r][s.c] === BOAT) ns.gone |= (1 << indexOfPos(P.boats, s.r, s.c));
+    // قایق فقط بعد از عبور دور می‌شود؛ برگشت به خانه‌ی ورود آن را مصرف نمی‌کند.
+    // حالت‌های قدیمی بدون boatEntry همچنان خروج را یک عبور حساب می‌کنند.
+    if (P.grid[s.r][s.c] === BOAT && s.boatEntry !== nr * P.cols + nc) {
+      ns.gone |= (1 << indexOfPos(P.boats, s.r, s.c));
+    }
 
     var t = P.grid[nr][nc];
-    if (t === GATE) {
+    if (t === BOAT) {
+      ns.boatEntry = s.r * P.cols + s.c;
+    } else if (t === GATE) {
       var gi = indexOfPos(P.gates, nr, nc);
       if (!(ns.opened & (1 << gi))) ns.opened |= (1 << gi);   // یک کلید خرج شد
     } else if (t === FLOWER || t === KEY) {
@@ -121,8 +129,8 @@
   function ferry(P, s) {
     var to = ferryTarget(P, s);
     if (!to) return null;
-    var ns = { r: to[0], c: to[1], picked: s.picked, gone: s.gone, opened: s.opened, moves: s.moves + 1 };
-    if (P.grid[s.r][s.c] === BOAT) ns.gone |= (1 << indexOfPos(P.boats, s.r, s.c));
+    var ns = { r: to[0], c: to[1], picked: s.picked, gone: s.gone, opened: s.opened,
+               moves: s.moves + 1, boatEntry: -1 };
     return ns;
   }
 
@@ -137,7 +145,8 @@
     var start = from || initialState(P);
     if (isWin(P, start)) return 0;
     var seen = Object.create(null);
-    var queue = [{ r: start.r, c: start.c, picked: start.picked, gone: start.gone, opened: start.opened, moves: 0 }];
+    var queue = [{ r: start.r, c: start.c, picked: start.picked, gone: start.gone,
+                   opened: start.opened, boatEntry: entryOf(start), moves: 0 }];
     seen[sig(queue[0])] = true;
 
     for (var head = 0; head < queue.length; head++) {
@@ -168,7 +177,7 @@
 
     var seen = Object.create(null);
     var first = { r: start.r, c: start.c, picked: start.picked, gone: start.gone,
-                  opened: start.opened, moves: 0, path: [] };
+                  opened: start.opened, boatEntry: entryOf(start), moves: 0, path: [] };
     var queue = [first];
     seen[sig(first)] = true;
     var names = ['up', 'down', 'left', 'right', 'ferry'];
@@ -193,8 +202,12 @@
     return [];
   }
 
+  function entryOf(s) {
+    return typeof s.boatEntry === 'number' ? s.boatEntry : -1;
+  }
+
   function sig(s) {
-    return s.r + ',' + s.c + ',' + s.picked + ',' + s.gone + ',' + s.opened;
+    return s.r + ',' + s.c + ',' + s.picked + ',' + s.gone + ',' + s.opened + ',' + entryOf(s);
   }
 
   root.GameRules = {
